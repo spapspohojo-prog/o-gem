@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>5x5 〇×ゲーム (対戦モード追加)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            touch-action: manipulation; /* ダブルタップによるズームを無効化 */
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            width: 90vw;
+            height: 90vw;
+            max-width: 500px;
+            max-height: 500px;
+            aspect-ratio: 1 / 1;
+        }
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(1.5rem, 8vw, 3.5rem);
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            user-select: none; /* テキスト選択を無効化 */
+        }
+        .cell.x {
+            color: #3b82f6; /* blue-500 */
+        }
+        .cell.o {
+            color: #ef4444; /* red-500 */
+        }
+        .winning-cell {
+            animation: win-animation 0.8s ease-in-out infinite;
+        }
+        @keyframes win-animation {
+            0%, 100% { transform: scale(1); background-color: #fef08a; } /* yellow-200 */
+            50% { transform: scale(1.1); background-color: #fde047; } /* yellow-400 */
+        }
+        /* 設定選択の共通スタイル */
+        .setting-label {
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        .setting-label:hover {
+            background-color: #e0e7ff; /* indigo-100 */
+        }
+        input[type="radio"]:checked + .setting-label {
+            background-color: #4f46e5; /* indigo-600 */
+            color: white;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 flex flex-col justify-center items-center min-h-screen p-4">
+
+    <div class="text-center mb-4">
+        <h1 class="text-4xl md:text-5xl font-bold text-slate-800">5x5 〇×ゲーム</h1>
+        <p class="text-slate-600 mt-2">友達やCPUと対戦！先に5つ揃えよう！</p>
+    </div>
+
+    <!-- ゲーム設定 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 w-full max-w-lg">
+        <!-- 対戦モード選択 -->
+        <div>
+            <h2 class="text-lg font-bold text-center text-slate-700 mb-2">モード</h2>
+            <div class="flex justify-center items-center bg-white rounded-xl shadow-md p-1 space-x-1">
+                <input type="radio" name="mode" id="cpu-mode" value="cpu" class="hidden" checked>
+                <label for="cpu-mode" class="setting-label w-full text-center px-4 py-2 rounded-lg font-semibold">VS CPU</label>
+                <input type="radio" name="mode" id="2p-mode" value="2p" class="hidden">
+                <label for="2p-mode" class="setting-label w-full text-center px-4 py-2 rounded-lg font-semibold">2人対戦</label>
+            </div>
+        </div>
+
+        <!-- CPU設定 (JSで表示・非表示) -->
+        <div id="cpu-settings-panel" class="grid grid-cols-2 gap-4">
+            <div>
+                 <h2 class="text-lg font-bold text-center text-slate-700 mb-2">つよさ</h2>
+                <div class="flex justify-center items-center bg-white rounded-xl shadow-md p-1 space-x-1">
+                    <input type="radio" name="difficulty" id="easy" value="easy" class="hidden">
+                    <label for="easy" class="setting-label w-full text-center px-2 py-2 rounded-lg font-semibold text-sm">かんたん</label>
+                    <input type="radio" name="difficulty" id="medium" value="medium" class="hidden" checked>
+                    <label for="medium" class="setting-label w-full text-center px-2 py-2 rounded-lg font-semibold text-sm">ふつう</label>
+                    <input type="radio" name="difficulty" id="hard" value="hard" class="hidden">
+                    <label for="hard" class="setting-label w-full text-center px-2 py-2 rounded-lg font-semibold text-sm">むずかしい</label>
+                </div>
+            </div>
+            <div>
+                 <h2 class="text-lg font-bold text-center text-slate-700 mb-2">マーク</h2>
+                <div class="flex justify-center items-center bg-white rounded-xl shadow-md p-1 space-x-1">
+                    <input type="radio" name="symbol" id="symbol-o" value="o" class="hidden" checked>
+                    <label for="symbol-o" class="setting-label w-full text-center px-2 py-2 rounded-lg font-semibold">〇 (先攻)</label>
+                    <input type="radio" name="symbol" id="symbol-x" value="x" class="hidden">
+                    <label for="symbol-x" class="setting-label w-full text-center px-2 py-2 rounded-lg font-semibold">✕ (後攻)</label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="status" class="text-2xl font-bold mb-4 h-8 transition-all"></div>
+
+    <div class="bg-white shadow-2xl rounded-2xl p-4">
+        <div id="board" class="grid-container gap-2 bg-slate-400">
+            <!-- JavaScriptでセルを生成します -->
+        </div>
+    </div>
+
+    <button id="restartButton" class="mt-8 px-8 py-3 bg-indigo-600 text-white font-bold rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-50 transition-transform transform hover:scale-105 active:scale-95">
+        新しいゲーム
+    </button>
+
+    <script>
+        const board = document.getElementById('board');
+        const statusDisplay = document.getElementById('status');
+        const restartButton = document.getElementById('restartButton');
+        const modeRadios = document.querySelectorAll('input[name="mode"]');
+        const difficultyRadios = document.querySelectorAll('input[name="difficulty"]');
+        const symbolRadios = document.querySelectorAll('input[name="symbol"]');
+        const cpuSettingsPanel = document.getElementById('cpu-settings-panel');
+
+        let humanPlayer = 'o';
+        let cpuPlayer = 'x';
+        let currentPlayer = 'o';
+        let boardState = Array(25).fill(null);
+        let gameActive = true;
+        let gameMode = 'cpu';
+        let currentDifficulty = 'medium';
+
+        // ゲームボードの初期化
+        function initializeGame() {
+            board.innerHTML = '';
+            board.classList.remove('pointer-events-none');
+            boardState = Array(25).fill(null);
+            gameActive = true;
+            
+            gameMode = document.querySelector('input[name="mode"]:checked').value;
+            
+            if (gameMode === 'cpu') {
+                currentDifficulty = document.querySelector('input[name="difficulty"]:checked').value;
+                humanPlayer = document.querySelector('input[name="symbol"]:checked').value;
+                cpuPlayer = humanPlayer === 'o' ? 'x' : 'o';
+                currentPlayer = 'o'; // ゲームは常に〇から始まる
+            } else {
+                currentPlayer = 'o';
+            }
+
+            for (let i = 0; i < 25; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell', 'bg-slate-50', 'rounded-md');
+                cell.dataset.index = i;
+                cell.addEventListener('click', handleCellClick);
+                board.appendChild(cell);
+            }
+            updateStatus();
+
+            if (gameMode === 'cpu' && currentPlayer === cpuPlayer) {
+                 board.classList.add('pointer-events-none');
+                 setTimeout(cpuTurn, 700);
+            }
+        }
+
+        // セルがクリックされたときの処理
+        function handleCellClick(event) {
+            if (!gameActive) return;
+
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.dataset.index);
+
+            if (boardState[clickedCellIndex] !== null) return;
+            
+            if (gameMode === 'cpu' && currentPlayer !== humanPlayer) return;
+
+            makeMove(clickedCellIndex, currentPlayer);
+
+            if (gameActive) {
+                if (gameMode === 'cpu') {
+                    currentPlayer = cpuPlayer;
+                    updateStatus();
+                    board.classList.add('pointer-events-none');
+                    setTimeout(cpuTurn, 700);
+                } else { // 2人対戦モード
+                    currentPlayer = currentPlayer === 'o' ? 'x' : 'o';
+                    updateStatus();
+                }
+            }
+        }
+
+        // CPUのターン
+        function cpuTurn() {
+            if (currentPlayer !== cpuPlayer || !gameActive) return;
+
+            const moveIndex = findBestMove();
+            makeMove(moveIndex, cpuPlayer);
+            
+            if(gameActive){
+                currentPlayer = humanPlayer;
+                updateStatus();
+                board.classList.remove('pointer-events-none');
+            }
+        }
+
+        // 盤面に手を打つ
+        function makeMove(index, player) {
+            boardState[index] = player;
+            const cell = document.querySelector(`[data-index='${index}']`);
+            cell.textContent = player.toUpperCase();
+            cell.classList.add(player);
+            
+            const winResult = checkWin(player);
+            if (winResult) {
+                endGame(false, player, winResult);
+            } else if (boardState.every(cell => cell !== null)) {
+                endGame(true, null, []);
+            }
+        }
+
+        // CPUの最善手を探す
+        function findBestMove() {
+            // かんたん: ランダム
+            if (currentDifficulty === 'easy') {
+                let emptyCells = boardState.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+                return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            }
+            
+            // ふつう: 勝利手 -> ブロック -> ランダム
+            if (currentDifficulty === 'medium') {
+                const winningMove = checkPotentialWin(cpuPlayer);
+                if (winningMove !== -1) return winningMove;
+
+                const blockingMove = checkPotentialWin(humanPlayer);
+                if (blockingMove !== -1) return blockingMove;
+
+                let emptyCells = boardState.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+                return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            }
+
+            // むずかしい: 勝利手 -> ブロック -> 中央 -> 角 -> ランダム
+            if (currentDifficulty === 'hard') {
+                const winningMove = checkPotentialWin(cpuPlayer);
+                if (winningMove !== -1) return winningMove;
+                
+                const blockingMove = checkPotentialWin(humanPlayer);
+                if (blockingMove !== -1) return blockingMove;
+
+                if (boardState[12] === null) return 12;
+
+                const corners = [0, 4, 20, 24];
+                const emptyCorners = corners.filter(idx => boardState[idx] === null);
+                if(emptyCorners.length > 0) {
+                    return emptyCorners[Math.floor(Math.random() * emptyCorners.length)];
+                }
+
+                let emptyCells = boardState.map((val, idx) => val === null ? idx : null).filter(val => val !== null);
+                return emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            }
+        }
+
+        function checkPotentialWin(player) {
+            for(let i=0; i<25; i++) {
+                if (boardState[i] === null) {
+                    boardState[i] = player;
+                    if (checkWin(player)) {
+                        boardState[i] = null;
+                        return i;
+                    }
+                    boardState[i] = null;
+                }
+            }
+            return -1;
+        }
+        
+        // ステータス表示を更新する
+        function updateStatus() {
+            if (!gameActive) return;
+            const playerMark = `<span class="font-bold mx-1 ${currentPlayer === 'o' ? 'text-red-500' : 'text-blue-500'}">${currentPlayer.toUpperCase()}</span>`;
+
+            if (gameMode === 'cpu') {
+                if (currentPlayer === humanPlayer) {
+                    statusDisplay.innerHTML = `あなたの番です ${playerMark}`;
+                } else {
+                    statusDisplay.innerHTML = `CPUが考えています...`;
+                }
+            } else { // 2人対戦モード
+                 statusDisplay.innerHTML = `${playerMark} の番です`;
+            }
+        }
+
+        // 勝利条件をチェックする
+        function checkWin(player) {
+            const size = 5;
+            const lines = [];
+            // 横
+            for (let r = 0; r < size; r++) { lines.push(Array.from({length: size}, (_, c) => r * size + c)); }
+            // 縦
+            for (let c = 0; c < size; c++) { lines.push(Array.from({length: size}, (_, r) => r * size + c)); }
+            // 斜め
+            lines.push(Array.from({length: size}, (_, i) => i * (size + 1)));
+            lines.push(Array.from({length: size}, (_, i) => (i + 1) * (size - 1)));
+            
+            for (const line of lines) {
+                if (line.every(index => boardState[index] === player)) {
+                    return line;
+                }
+            }
+            return false;
+        }
+
+        // ゲーム終了処理
+        function endGame(isDraw, winner, winningLine) {
+            gameActive = false;
+            board.classList.add('pointer-events-none');
+
+            if (isDraw) {
+                statusDisplay.textContent = '引き分けです！';
+            } else {
+                winningLine.forEach(index => {
+                    document.querySelector(`[data-index='${index}']`).classList.add('winning-cell');
+                });
+                
+                const winnerMark = `<span class="font-bold mx-1 ${winner === 'o' ? 'text-red-500' : 'text-blue-500'}">${winner.toUpperCase()}</span>`;
+
+                if (gameMode === 'cpu') {
+                    if (winner === humanPlayer) {
+                        statusDisplay.innerHTML = `あなたの勝ちです！ 🎉`;
+                    } else {
+                        statusDisplay.innerHTML = `CPUの勝ちです！`;
+                    }
+                } else { // 2人対戦
+                     statusDisplay.innerHTML = `${winnerMark} の勝ちです！ 🎉`;
+                }
+            }
+        }
+        
+        // モード変更時のUI制御
+        function handleModeChange() {
+            if (document.querySelector('input[name="mode"]:checked').value === 'cpu') {
+                cpuSettingsPanel.style.display = 'grid';
+            } else {
+                cpuSettingsPanel.style.display = 'none';
+            }
+            initializeGame();
+        }
+
+        // イベントリスナーを設定
+        restartButton.addEventListener('click', initializeGame);
+        modeRadios.forEach(radio => radio.addEventListener('change', handleModeChange));
+        difficultyRadios.forEach(radio => radio.addEventListener('change', initializeGame));
+        symbolRadios.forEach(radio => radio.addEventListener('change', initializeGame));
+        
+        // ゲーム開始
+        initializeGame();
+    </script>
+</body>
+</html>
+
